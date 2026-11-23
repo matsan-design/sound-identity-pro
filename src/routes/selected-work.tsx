@@ -39,6 +39,11 @@ const portfolioVideos = [
 
     },
     {
+        title: "Atelier Emé - Layers of Leisure",
+        youtubeId: "9wnJl6PRKJk",
+
+    },
+    {
         title: "Adidas - The Sound of Altitude",
         youtubeId: "OJ-z4rzcapU",
 
