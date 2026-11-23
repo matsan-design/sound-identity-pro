@@ -23,9 +23,25 @@ export const Route = createFileRoute("/selected-work")({
 });
 
 const portfolioVideos = [
+
     {
         title: "Giorgio Armani — Crossroads",
         youtubeId: "2UaJmfm5SR8",
+    },
+
+    {
+        title: "NIKE x FC Inter",
+        youtubeId: "BhWVXftU9nU",
+    },
+    {
+        title: "Sun68 - Everyone, Everyday",
+        youtubeId: "n4HsLpR3pRg",
+
+    },
+    {
+        title: "Adidas - The Sound of Altitude",
+        youtubeId: "OJ-z4rzcapU",
+
     },
     {
         title: "Trigno — Insuperabile feat. Ermal Meta",
@@ -40,6 +56,7 @@ const portfolioVideos = [
         youtubeId: "q4zPU5N4WPU",
     },
 ];
+
 
 function SelectedWork() {
     const { lang } = useLang();
