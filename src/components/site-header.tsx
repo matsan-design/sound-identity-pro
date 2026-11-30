@@ -21,6 +21,57 @@ function MobileLabel({
   return <span>{mobileLabel ?? label}</span>;
 }
 
+/** Small custom-drawn icons for the dark mobile dropdown. */
+function MobileNavIcon({ to }: { to: string }) {
+  const common = {
+    className: "h-6 w-6 shrink-0",
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+  };
+
+  switch (to) {
+    case "/our-expertise":
+      return (
+        <svg {...common}>
+          <path d="M3.5 10v4M7.5 7v10M11.5 4v16M15.5 8v8" />
+          <path d="m19 2 .7 2.3L22 5l-2.3.7L19 8l-.7-2.3L16 5l2.3-.7L19 2Z" fill="#ed72b3" stroke="none" />
+          <path d="M19.5 12v4" />
+        </svg>
+      );
+    case "/selected-work":
+      return (
+        <svg {...common}>
+          <rect x="3" y="7" width="18" height="13" rx="2.5" />
+          <path d="M3 11.5h18M7 3.5l-1.6 3.5M13 3.5 11.4 7M19 3.5 17.4 7" />
+          <path d="m10 13.2 4.5 2.3-4.5 2.3v-4.6Z" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "/about-us":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="8" r="3.5" />
+          <path d="M5.2 20v-1.3c0-3.1 3-5.3 6.8-5.3s6.8 2.2 6.8 5.3V20" />
+          <path d="M4 20h16" />
+        </svg>
+      );
+    case "/contact":
+      return (
+        <svg {...common}>
+          <rect x="3" y="5.5" width="18" height="13" rx="2.7" />
+          <path d="m4.5 8 7.5 5.3L19.5 8" />
+          <path d="M17.5 20.5h3M19 19v3" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
 /** Session-scoped guard: the logo reveal only plays on the first landing-page entry. */
 let logoIntroPlayed = false;
 
@@ -217,9 +268,10 @@ export function SiteHeader({
 
   const { t, lang } = useLang();
 
-  const isLanding = useLocation({
-    select: (location) => location.pathname === "/",
+  const currentPath = useLocation({
+    select: (location) => location.pathname,
   });
+  const isLanding = currentPath === "/";
   const glass = useGlassInteractions();
   const { play } = useAudio();
   const [intro, setIntro] = useState(false);
@@ -302,7 +354,7 @@ export function SiteHeader({
 
   return (
     <>
-      <header className="relative z-20 flex items-center justify-between">
+      <header className="relative z-50 flex items-center justify-between">
 
         <Link to="/" className="flex min-w-0 max-w-[42vw] flex-1 items-center md:max-w-none md:flex-none" aria-label="Sancin Audio">
           <LandingLogo enabled={logoIntro} isLanding={isLanding} />
@@ -370,50 +422,72 @@ export function SiteHeader({
             )}
           </button>
 
-          {/* Liquid Glass dropdown */}
+          {/* Mobile dropdown — dark, rounded, custom iconography. */}
           <nav
             id="sancin-mobile-menu"
-            aria-label="Mobile navigation"
-            className={`absolute right-0 top-full mt-4 w-64 max-w-[calc(100vw-3rem)]
-              origin-top-right rounded-[24px] border border-white/70
-              bg-white/85 p-2 shadow-[0_20px_60px_rgba(0,0,0,0.13)]
-              backdrop-blur-2xl backdrop-saturate-150
-              transition-all duration-[450ms]
+            aria-label={lang === "it" ? "Navigazione mobile" : "Mobile navigation"}
+            aria-hidden={!mobileMenuOpen}
+            className={`absolute right-0 top-full mt-3 w-[min(82vw,320px)]
+              origin-top-right overflow-hidden rounded-[30px]
+              border border-white/15 bg-[#1d1d1f]/95 p-[10px]
+              shadow-[0_24px_70px_rgba(0,0,0,0.38)]
+              backdrop-blur-[30px] backdrop-saturate-150
+              transition-[opacity,transform,visibility] duration-[420ms]
               ease-[cubic-bezier(0.22,1,0.36,1)]
+              motion-reduce:transition-none
               ${mobileMenuOpen
                 ? "visible translate-y-0 scale-100 opacity-100 pointer-events-auto"
-                : "invisible -translate-y-3 scale-95 opacity-0 pointer-events-none"
+                : "invisible -translate-y-2 scale-[0.96] opacity-0 pointer-events-none"
               }`}
           >
-            {items.map((it) =>
-              onNavigate ? (
+            {items.map((it) => {
+              const isCurrent = currentPath === it.to;
+              const itemContent = (
+                <>
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center transition-colors duration-200 ${isCurrent ? "text-white" : "text-[#c9c9cf] group-hover:text-white group-focus-visible:text-white"}`}>
+                    <MobileNavIcon to={it.to} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[17px] font-medium tracking-[-0.025em] leading-tight">
+                    <MobileLabel
+                      to={it.to}
+                      label={it.label}
+                      mobileLabel={it.mobileLabel}
+                    />
+                  </span>
+                </>
+              );
+              const itemClass = `group flex min-h-[65px] w-full items-center gap-[17px]
+                rounded-[23px] px-[17px] text-left text-white
+                outline-none transition-[background-color,transform] duration-[250ms]
+                ease-[cubic-bezier(0.22,1,0.36,1)]
+                hover:bg-white/10 active:scale-[0.985] active:bg-white/15
+                focus-visible:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/40
+                ${isCurrent ? "bg-white/10" : "bg-transparent"}`;
+
+              return onNavigate ? (
                 <a
                   key={it.to}
                   href={it.to}
-                  className="glass-nav flex w-full justify-start rounded-2xl px-5 py-3.5 text-[14px] font-medium"
+                  className={itemClass}
+                  aria-current={isCurrent ? "page" : undefined}
+                  tabIndex={mobileMenuOpen ? 0 : -1}
                   {...interactions(it.to, onNavigate(it.to))}
                 >
-                  <MobileLabel
-                    to={it.to}
-                    label={it.label}
-                    mobileLabel={it.mobileLabel}
-                  />
+                  {itemContent}
                 </a>
               ) : (
                 <Link
                   key={it.to}
                   to={it.to}
-                  className="glass-nav flex w-full justify-start rounded-2xl px-5 py-3.5 text-[14px] font-medium"
+                  className={itemClass}
+                  aria-current={isCurrent ? "page" : undefined}
+                  tabIndex={mobileMenuOpen ? 0 : -1}
                   {...interactions(it.to)}
                 >
-                  <MobileLabel
-                    to={it.to}
-                    label={it.label}
-                    mobileLabel={it.mobileLabel}
-                  />
+                  {itemContent}
                 </Link>
-              )
-            )}
+              );
+            })}
           </nav>
         </div>
       </header>
