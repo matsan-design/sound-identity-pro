@@ -641,7 +641,7 @@ function SelectedWork() {
                                 if (event.key === "ArrowLeft") { event.preventDefault(); goTo(activeIndex - 1); }
                                 if (event.key === "ArrowRight") { event.preventDefault(); goTo(activeIndex + 1); }
                             }}
-                            className="relative mx-auto w-full outline-none [perspective:1600px] focus-visible:ring-2 focus-visible:ring-black/30"
+                            className="relative mx-auto w-full overflow-hidden outline-none [perspective:1600px] focus-visible:ring-2 focus-visible:ring-black/30 md:overflow-visible"
                             style={{ height: stageHeight }}
                         >
                             {portfolioVideos.map((video, index) => {
@@ -653,9 +653,9 @@ function SelectedWork() {
 
                                 // La ruota usa SEMPRE width/height costanti: da laterale a
                                 // centrale cambiano posizione, scala, rotazione e profondita'.
-                                const scale = active ? 1 : distance === 1 ? (compact ? 0.72 : 0.70) : 0.53;
+                                const scale = active ? 1 : distance === 1 ? (compact ? 0.60 : 0.70) : 0.53;
                                 const x = active ? 0 : direction * stageWidth * (
-                                    distance === 1 ? (compact ? 0.49 : 0.43) : 0.68
+                                    distance === 1 ? (compact ? 0.46 : 0.43) : 0.68
                                 );
                                 const y = active ? 0 : distance === 1 ? 5 : -centerHeight * 0.19;
                                 const rotate = active ? 0 : -direction * (distance === 1 ? 27 : 39);
@@ -696,8 +696,8 @@ function SelectedWork() {
                                                 />
                                             )}
 
-                                            {/* Ogni card ha lo stesso titolo Glass, anche durante il movimento. */}
-                                            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/55 via-black/15 to-transparent px-3 pb-3 pt-12 md:px-5 md:pb-5 md:pt-20">
+                                            {/* Su smartphone il titolo Glass compare solo sul video centrale. */}
+                                            <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/55 via-black/15 to-transparent px-3 pb-3 pt-12 md:px-5 md:pb-5 md:pt-20 ${compact && !active ? "opacity-0" : "opacity-100"} transition-opacity duration-500`} >
                                                 <div className="inline-flex max-w-full rounded-[14px] border border-white/30 bg-white/20 px-3 py-1.5 text-white shadow-lg backdrop-blur-xl backdrop-saturate-150 md:rounded-[17px] md:px-4 md:py-2">
                                                     <span className="truncate text-[11px] font-semibold drop-shadow-sm md:text-base">
                                                         {video.title}

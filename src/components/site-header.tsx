@@ -141,14 +141,14 @@ function LandingLogo({
   }, [enabled]);
 
   return (
-    <div className="relative inline-flex shrink-0 items-center">
+    <div className="relative inline-flex w-full min-w-0 items-center md:w-auto md:shrink-0">
 
       {/* Logo originale: usato per dimensioni e fallback */}
       <img
         ref={logoRef}
         src={logo}
         alt="Sancin Audio"
-        className={`h-[3.5rem] md:h-[4.4rem] w-auto object-contain select-none ${isLanding ? "opacity-0 motion-reduce:opacity-100" : "opacity-100"
+        className={`block h-auto max-h-[3.5rem] w-full min-w-0 object-contain object-left select-none md:h-[4.4rem] md:max-h-none md:w-auto ${isLanding ? "opacity-0 motion-reduce:opacity-100" : "opacity-100"
           }`}
         draggable={false}
         onLoad={() => {
@@ -304,7 +304,7 @@ export function SiteHeader({
     <>
       <header className="relative z-20 flex items-center justify-between">
 
-        <Link to="/" className="flex items-center" aria-label="Sancin Audio">
+        <Link to="/" className="flex min-w-0 max-w-[42vw] flex-1 items-center md:max-w-none md:flex-none" aria-label="Sancin Audio">
           <LandingLogo enabled={logoIntro} isLanding={isLanding} />
         </Link>
 
@@ -341,13 +341,13 @@ export function SiteHeader({
         {/* Mobile — Audio, Language, Hamburger */}
         <div
           ref={mobileMenuRef}
-          className="relative z-30 flex items-center gap-4 text-black md:hidden"
+          className="relative z-30 flex shrink-0 items-center gap-2 text-black md:hidden"
         >
-          <div className="shrink-0 origin-center scale-[1.15]">
+          <div className="shrink-0">
             <AudioToggle />
           </div>
 
-          <div className="shrink-0 origin-center scale-[1.15]">
+          <div className="shrink-0">
             <LangToggle />
           </div>
 
