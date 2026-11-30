@@ -1986,3 +1986,11 @@ button.cp-dot {
   }
 
 }
+
+/* HOME — Swipe dei servizi solo su smartphone */
+@media (max-width: 767px) {
+  .svc-stage--home .svc-row {
+    touch-action: pan-y;
+    overscroll-behavior-x: contain;
+  }
+}

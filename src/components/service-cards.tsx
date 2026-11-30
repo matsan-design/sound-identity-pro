@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react"; import { X } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n";
 import externalAudioPortrait from "@/assets/Round-image-8.png";
@@ -21,6 +22,12 @@ export function ServiceCards({
   const [hoveredHomeCard, setHoveredHomeCard] = useState<number | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const homeTouchStartRef = useRef<{
+    x: number;
+    y: number;
+  } | null>(null);
+
+  const homeLastSwipeAtRef = useRef(0);
 
   useLayoutEffect(() => {
     if (!homePreview) return;
@@ -99,63 +106,75 @@ export function ServiceCards({
           if (event.key === "Escape") setSelected(null);
         }}
 
-        onPointerMove={(event) => {
+        onTouchStart={(event) => {
+          if (!homePreview || window.innerWidth >= 768) return;
+
+          const touch = event.touches[0];
+          if (!touch) return;
+
+          homeTouchStartRef.current = {
+            x: touch.clientX,
+            y: touch.clientY,
+          };
+        }}
+        onTouchEnd={(event) => {
+          const start = homeTouchStartRef.current;
+          homeTouchStartRef.current = null;
+
+          const touch = event.changedTouches[0];
+          if (!homePreview || !start || !touch) return;
+
+          const dx = touch.clientX - start.x;
+          const dy = touch.clientY - start.y;
+
           if (
-            event.pointerType !== "mouse" &&
-            event.pointerType !== "pen"
+            Math.abs(dx) < 45 ||
+            Math.abs(dx) < Math.abs(dy) * 1.25
           ) return;
 
-          const card = event.currentTarget;
-          const rect = card.getBoundingClientRect();
+          homeLastSwipeAtRef.current = Date.now();
 
-          // Coordinate corrette anche quando la card
-          // viene ingrandita con l'effetto hover.
-          const x =
-            ((event.clientX - rect.left) / rect.width) *
-            card.offsetWidth;
+          const next = Math.max(
+            0,
+            Math.min(
+              services.length - 1,
+              active + (dx < 0 ? 1 : -1)
+            )
+          );
 
-          const y =
-            ((event.clientY - rect.top) / rect.height) *
-            card.offsetHeight;
-
-          // Al primo ingresso posiziona immediatamente
-          // l'alone sotto il mouse, prima di farlo apparire.
-          if (card.dataset.haloActive !== "true") {
-            card.dataset.haloActive = "true";
-
-            card.style.setProperty("--svc-halo-travel", "0ms");
-            card.style.setProperty("--svc-halo-x", `${x}px`);
-            card.style.setProperty("--svc-halo-y", `${y}px`);
-            card.style.setProperty("--svc-halo-opacity", "1");
-
-            requestAnimationFrame(() => {
-              if (card.dataset.haloActive === "true") {
-                card.style.setProperty(
-                  "--svc-halo-travel",
-                  "110ms"
-                );
-              }
-            });
-
-            return;
-          }
-
-          card.style.setProperty("--svc-halo-x", `${x}px`);
-          card.style.setProperty("--svc-halo-y", `${y}px`);
+          goToCard(next);
         }}
-        onPointerLeave={(event) => {
-          const card = event.currentTarget;
-
-          card.dataset.haloActive = "false";
-          card.style.setProperty("--svc-halo-opacity", "0");
+        onTouchCancel={() => {
+          homeTouchStartRef.current = null;
         }}
 
+        onPointerMove={(event) => {
+          if (!homePreview || (event.pointerType !== "mouse" && event.pointerType !== "pen")) return;
+          if (!window.matchMedia("(min-width: 768px) and (hover: hover) and (pointer: fine)").matches) return;
+
+          const row = event.currentTarget;
+          const bounds = row.getBoundingClientRect();
+          const mouseX = event.clientX - bounds.left + row.scrollLeft;
+          const mouseY = event.clientY - bounds.top + row.scrollTop;
+
+          // Usa le posizioni ORIGINALI: l'hover non salta quando una card cresce.
+          const next = cardRefs.current.findIndex((card) =>
+            card !== null &&
+            mouseX >= card.offsetLeft &&
+            mouseX <= card.offsetLeft + card.offsetWidth &&
+            mouseY >= card.offsetTop &&
+            mouseY <= card.offsetTop + card.offsetHeight
+          );
+          setHoveredHomeCard(next === -1 ? null : next);
+        }}
+        onPointerLeave={() => {
+          if (homePreview) setHoveredHomeCard(null);
+        }}
       >
 
         {services.map((service, index) => (
           <Button key={index} ref={(node) => { cardRefs.current[index] = node; }}
-
-
+            variant="ghost"
             className={`svc-card svc-float-${index} block h-auto whitespace-normal
   ${index < 3 ? "svc-card--branding" : ""}
   ${homePreview && hoveredHomeCard === index ? "svc-card--home-hovered" : ""}
@@ -167,6 +186,8 @@ export function ServiceCards({
 
             onClick={() => {
               if (homePreview) {
+                // Non aprire Services dopo uno swipe sul telefono.
+                if (Date.now() - homeLastSwipeAtRef.current < 450) return;
                 void navigate({ to: "/our-expertise" });
                 return;
               }
@@ -174,26 +195,37 @@ export function ServiceCards({
               setSelected(selected === index ? null : index);
               goToCard(index);
             }}
-
             onPointerMove={(event) => {
               if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+              const card = event.currentTarget;
+              const rect = card.getBoundingClientRect();
 
-              const rect = event.currentTarget.getBoundingClientRect();
+              // Mantiene l'alone sotto il mouse anche durante scale: 1.10.
+              const x = ((event.clientX - rect.left) / rect.width) * card.offsetWidth;
+              const y = ((event.clientY - rect.top) / rect.height) * card.offsetHeight;
 
-              event.currentTarget.style.setProperty(
-                "--svc-halo-x",
-                `${event.clientX - rect.left}px`
-              );
+              if (card.dataset.haloActive !== "true") {
+                card.dataset.haloActive = "true";
+                card.style.setProperty("--svc-halo-travel", "0ms");
+                card.style.setProperty("--svc-halo-x", `${x}px`);
+                card.style.setProperty("--svc-halo-y", `${y}px`);
+                card.style.setProperty("--svc-halo-opacity", "1");
 
-              event.currentTarget.style.setProperty(
-                "--svc-halo-y",
-                `${event.clientY - rect.top}px`
-              );
+                requestAnimationFrame(() => {
+                  if (card.dataset.haloActive === "true") {
+                    card.style.setProperty("--svc-halo-travel", "110ms");
+                  }
+                });
+                return;
+              }
 
-              event.currentTarget.style.setProperty("--svc-halo-opacity", "1");
+              card.style.setProperty("--svc-halo-x", `${x}px`);
+              card.style.setProperty("--svc-halo-y", `${y}px`);
             }}
             onPointerLeave={(event) => {
-              event.currentTarget.style.setProperty("--svc-halo-opacity", "0");
+              const card = event.currentTarget;
+              card.dataset.haloActive = "false";
+              card.style.setProperty("--svc-halo-opacity", "0");
             }}
           >
 
@@ -280,9 +312,8 @@ export function ServiceCards({
 
             </span>
           </Button>
-        ))
-        }
-      </div >
+        ))}
+      </div>
       <div className="svc-dots">
         {services.map((service, index) => (
           <Button key={index} variant="ghost" className="h-8 w-8 p-0 rounded-full"
@@ -292,7 +323,7 @@ export function ServiceCards({
           </Button>
         ))}
       </div>
-    </section >
+    </section>
 
   );
 }

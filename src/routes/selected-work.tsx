@@ -387,6 +387,9 @@ function SelectedWork() {
     const [previousBackground, setPreviousBackground] = useState<string | null>(null);
 
     const stageRef = useRef<HTMLDivElement>(null);
+    // Mobile swipe: memorize the initial touch and suppress accidental taps after a swipe.
+    const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+    const lastSwipeAtRef = useRef(0);
     const volumeControlRef = useRef<HTMLDivElement>(null);
     const volumeCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const playersRef = useRef<Map<number, YouTubePlayer>>(new Map());
@@ -422,11 +425,27 @@ function SelectedWork() {
         setPosition(nextPosition);
 
         const nextPlayer = playersRef.current.get(target);
+        let playing = false;
+        let nextTime = 0;
+        let nextDuration = 0;
+
+        // YouTube can expose a player before its internal video state is ready.
+        // Never allow an early swipe to throw from these API getters.
+        if (nextPlayer) {
+            try {
+                playing = nextPlayer.getPlayerState() === 1;
+                nextTime = nextPlayer.getCurrentTime() || 0;
+                nextDuration = nextPlayer.getDuration() || 0;
+                nextPlayer.playVideo();
+            } catch {
+                // The card will become ready through onCardReady.
+            }
+        }
+
         setPlayerReady(Boolean(nextPlayer));
-        setIsPlaying(Boolean(nextPlayer && nextPlayer.getPlayerState() === 1));
-        setCurrentTime(nextPlayer?.getCurrentTime() ?? 0);
-        setDuration(nextPlayer?.getDuration() ?? 0);
-        try { nextPlayer?.playVideo(); } catch { /* player loading */ }
+        setIsPlaying(playing);
+        setCurrentTime(Number.isFinite(nextTime) ? nextTime : 0);
+        setDuration(Number.isFinite(nextDuration) ? nextDuration : 0);
     }, []);
 
     const onCardReady = useCallback((index: number, player: YouTubePlayer) => {
@@ -636,13 +655,33 @@ function SelectedWork() {
                         <div
                             ref={stageRef}
                             tabIndex={0}
+                            onTouchStart={(event) => {
+                                if (window.innerWidth >= 768) return;
+                                const touch = event.touches[0];
+                                if (touch) swipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+                            }}
+                            onTouchEnd={(event) => {
+                                const start = swipeStartRef.current;
+                                swipeStartRef.current = null;
+                                const touch = event.changedTouches[0];
+                                if (!start || !touch || window.innerWidth >= 768) return;
+
+                                const dx = touch.clientX - start.x;
+                                const dy = touch.clientY - start.y;
+                                // Ignore taps and vertical page scrolling.
+                                if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+
+                                lastSwipeAtRef.current = Date.now();
+                                goTo(activeIndexRef.current + (dx < 0 ? 1 : -1));
+                            }}
+                            onTouchCancel={() => { swipeStartRef.current = null; }}
                             aria-label={lang === "it" ? "Carosello dei progetti" : "Project carousel"}
                             onKeyDown={(event) => {
                                 if (event.key === "ArrowLeft") { event.preventDefault(); goTo(activeIndex - 1); }
                                 if (event.key === "ArrowRight") { event.preventDefault(); goTo(activeIndex + 1); }
                             }}
                             className="relative mx-auto w-full overflow-hidden outline-none [perspective:1600px] focus-visible:ring-2 focus-visible:ring-black/30 md:overflow-visible"
-                            style={{ height: stageHeight }}
+                            style={{ height: stageHeight, touchAction: "pan-y" }}
                         >
                             {portfolioVideos.map((video, index) => {
                                 const offset = relativeSlot(index, position, portfolioVideos.length);
@@ -724,7 +763,14 @@ function SelectedWork() {
                                             {!active && visible && (
                                                 <button
                                                     type="button"
-                                                    onClick={() => goTo(index)}
+                                                    onClick={(event) => {
+                                                        // Safari can synthesize a click after a finger swipe.
+                                                        if (Date.now() - lastSwipeAtRef.current < 450) {
+                                                            event.preventDefault();
+                                                            return;
+                                                        }
+                                                        goTo(index);
+                                                    }}
                                                     aria-label={`${lang === "it" ? "Apri" : "Open"} ${video.title}`}
                                                     className="absolute inset-0 z-20 cursor-pointer rounded-[inherit] focus-visible:outline focus-visible:outline-4 focus-visible:outline-white"
                                                 />
