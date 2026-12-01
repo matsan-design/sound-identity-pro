@@ -25,8 +25,8 @@ export const T: Dict = {
     it: "Creiamo identità sonore che rendono i brand immediatamente riconoscibili e generano connessioni emotive durature con il pubblico.",
   },
   ctaFreeAnalysis: {
-    en: "Get your FREE consultation",
-    it: "Ricevi la tua consulenza GRATUITA",
+    en: "Book your FREE videocall",
+    it: "Prenota la tua videocall gratuita",
   },
 
   letsTalk: { en: "Let's talk", it: "Parliamone" },
