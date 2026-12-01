@@ -1,41 +1,67 @@
-65
-66
-67
-68
-69
-70
-71
-72
-73
-74
-75
-76
-77
-78
-79
-80
-81
-82
-83
-84
-85
-86
-87
-88
-89
-90
-91
-92
-93
-94
-95
-96
-97
-98
-99
-100
-101
-102
+name: Publish website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build static website
+        run: npx vite build --config vite.github.config.ts
+
+      - name: Check generated HTML
+        run: test -f .output/public/index.html
+
+      - name: Create fallback
+        run: |
+          cp .output/public/index.html .output/public/404.html
+          touch .output/public/.nojekyll
+
+      - name: Restore Lovable images
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.parse import quote, unquote
+          from urllib.request import Request, urlopen
+
+          source = "https://sound-identity-pro.lovable.app"
+          output = Path(".output/public")
+          count = 0
+
+          for metadata in Path("src").rglob("*.asset.json"):
+              data = json.loads(metadata.read_text())
+              path = data.get("url", "")
+
+              if not path.startswith("/__l5e/assets-v1/"):
+                  continue
+
+              url = source + quote(path, safe="/%")
+              destination = output / unquote(path.lstrip("/"))
+              destination.parent.mkdir(
                   parents=True, exist_ok=True
               )
 
