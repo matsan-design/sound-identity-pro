@@ -90,18 +90,9 @@ function AboutUs() {
               {t("founderContact")}
             </Button>
 
-            <Button asChild variant="outline" size="icon" className="about-linkedin">
-              <a
-                href="https://www.linkedin.com/in/matej-sancin-6a59b8233/"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Matej Sancin — LinkedIn"
-                title="LinkedIn"
-              >
-                <Linkedin aria-hidden="true" />
-              </a>
-            </Button>
+
           </div>
+
 
           <dl className="about-stats">
             <div data-about-reveal="up">

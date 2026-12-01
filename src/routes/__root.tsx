@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LanguageProvider } from "@/lib/i18n";
 import { AudioProvider, AudioGate } from "@/lib/audio";
 import { ContactPopupProvider } from "@/components/contact-popup";
+import { CalBookingSetup } from "@/components/cal-booking";
 
 function NotFoundComponent() {
   return (
@@ -127,6 +128,7 @@ function RootComponent() {
           <AudioGate>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <ContactPopupProvider>
+              <CalBookingSetup />
               <Outlet />
             </ContactPopupProvider>
           </AudioGate>

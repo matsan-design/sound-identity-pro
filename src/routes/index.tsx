@@ -6,8 +6,7 @@ import { LogoMarqueeSection } from "@/components/logo-marquee-section";
 import { ServiceCards } from "@/components/service-cards";
 import { useLang } from "@/lib/i18n";
 import { useAudio } from "@/lib/audio";
-import { useContactPopup } from "@/components/contact-popup";
-
+import { calBookingAttributes } from "@/components/cal-booking";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -34,7 +33,6 @@ function Index() {
   const { t } = useLang();
   const { play, activated } = useAudio();
   const router = useRouter();
-  const popup = useContactPopup();
   const [leaving, setLeaving] = useState(false);
   const [entering, setEntering] = useState(true);
   const ctaRef = useRef<HTMLButtonElement>(null);
@@ -72,7 +70,6 @@ function Index() {
           <SiteHeader onNavigate={navigateWithAnimation} logoIntro={activated} />
         </div>
 
-
         {/* Hero */}
         <section className="relative mt-10 md:mt-16 md:mb-56 lg:mb-72 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
           <div
@@ -104,12 +101,9 @@ function Index() {
               </div>
             </div>
 
-
-
             <p className="mt-8 max-w-md text-base md:text-lg text-neutral-500 leading-relaxed">
               {t("heroSubtitle")}
             </p>
-
 
             <svg
               className="mt-6 h-16 w-52 text-black/70"
@@ -136,9 +130,7 @@ function Index() {
             <button
               ref={ctaRef}
               type="button"
-
-              onClick={() => popup.open()}
-
+              {...calBookingAttributes}
               className="mt-4 inline-flex items-center justify-center rounded-full bg-black px-8 py-4 md:px-[2.8rem] md:py-[1.4rem] text-sm font-medium text-white hover:bg-neutral-800 transition animate-cta-shake"
             >
               {t("ctaFreeAnalysis")}
@@ -146,8 +138,6 @@ function Index() {
           </div>
 
           {/* Headphones — subtle floating animation */}
-
-
           <div className="hidden md:block pointer-events-none relative md:absolute md:right-0 md:left-[46%] md:top-[70%] min-[1800px]:top-[90%] md:-translate-y-1/2 z-0">
 
             <div
@@ -162,18 +152,15 @@ function Index() {
                 alt="Premium over-ear headphones"
                 width={1400}
                 height={1400}
-
                 className={`w-full h-auto object-contain drop-shadow-2xl min-[1800px]:max-w-[800px] min-[1800px]:ml-auto ${!hidden ? "animate-float-y" : ""}`}
               />
             </div>
           </div>
         </section>
 
-
         <LogoMarqueeSection />
 
         {/* Our Services — Floating Glass Cards */}
-
         <section className="relative z-10 mt-28 md:mt-44 pb-10 md:pb-16">
 
           <div className="mx-auto max-w-4xl text-center">
@@ -181,7 +168,6 @@ function Index() {
               {t("svcLabel")}
             </h2>
           </div>
-
 
           <ServiceCards homePreview />
 
