@@ -26,7 +26,7 @@ export const T: Dict = {
   },
   ctaFreeAnalysis: {
     en: "Book your FREE videocall",
-    it: "Prenota la tua videocall gratuita",
+    it: "Prenota la tua videocall",
   },
 
   letsTalk: { en: "Let's talk", it: "Parliamone" },
