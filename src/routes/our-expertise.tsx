@@ -1,3 +1,4 @@
+
 import { createFileRoute } from "@tanstack/react-router";
 import { PageShell } from "@/components/site-header";
 import { ServiceCards } from "@/components/service-cards";
@@ -44,25 +45,21 @@ function WaveLetters({ text }: { text: string }) {
   );
 }
 
-
 function OurExpertise() {
-
   const { t, lang } = useLang();
 
   return (
     <PageShell expertise>
 
+      {/* TITOLO PAGINA */}
       <section className="mt-10 md:mt-16 max-w-4xl mx-auto text-center">
-
         <h1 className="expertise-heading font-bold leading-[1.02] text-foreground break-words">
           {lang === "it" ? "I nostri servizi" : "Our services"}
         </h1>
-
       </section>
 
-      <ServiceCards />
-
-      <section className="max-w-4xl mx-auto text-center">
+      {/* TESTO CON ANIMAZIONE ONDA */}
+      <section className="max-w-4xl mx-auto text-center mb-10 md:mb-14">
         <p
           className="relative mt-10 text-xl md:text-2xl text-muted-foreground leading-relaxed"
           onPointerMove={(event) => {
@@ -133,6 +130,8 @@ function OurExpertise() {
         </p>
       </section>
 
+      {/* TRE BOX DEI SERVIZI */}
+      <ServiceCards />
 
     </PageShell>
   );
