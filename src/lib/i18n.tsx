@@ -6,14 +6,14 @@ type Dict = Record<string, { en: string; it: string }>;
 
 export const T: Dict = {
   navFree: {
-    en: "Our services",
+    en: "Services",
     it: "Servizi",
   },
   navWork: {
-    en: "Our services",
+    en: "Services",
     it: "Servizi",
   },
-  navAbout: { en: "About", it: "Chi siamo" },
+  navAbout: { en: "About", it: "About" },
   navContact: { en: "Contact", it: "Contatti" },
 
   heroTitle: {
@@ -60,8 +60,8 @@ export const T: Dict = {
     it: "Con oltre 10 anni di esperienza nella produzione musicale, nella composizione e nel sound design, Matej ha fondato Sancin Audio per portare una nuova prospettiva nel mondo del suono. Attivo a Milano, ha lavorato con brand di fama internazionale come Giorgio Armani, unendo visione artistica, competenza tecnica e una profonda conoscenza del suono. La sua visione è rendere un audio d’eccellenza una parte naturale e integrante di ogni progetto creativo, offrendo a case di produzione e brand un unico partner di fiducia per tutte le loro esigenze audio. Sancin Audio unisce creatività e precisione per dare forma al modo in cui i brand suonano, comunicano e si connettono con il mondo.",
   },
   aboutTeamNarrative: {
-    en: "Our team of professionals is composed of experienced sound designers, music producers, composers and audio engineers, united by a shared commitment to excellence. Having worked with global icons such as Giorgio Armani and leading international brands, we combine creative vision, technical expertise and state-of-the-art audio equipment to deliver outstanding results. With years of experience across the multimedia industry, we work seamlessly alongside your team to ensure every project meets the highest creative and technical standards.",
-    it: "Il nostro team è composto da professionisti del settore: sound designer, produttori musicali, compositori e ingegneri del suono esperti, accomunati dalla ricerca dell’eccellenza. Avendo lavorato per brand come Giorgio Armani e altri brand internazionali, uniamo visione creativa, competenza tecnica e attrezzature audio all’avanguardia per ottenere risultati straordinari. Grazie ad anni di esperienza nel settore multimediale, collaboriamo in perfetta sintonia con il tuo team per garantire che ogni progetto rispetti i più elevati standard creativi e tecnici.",
+    //en: "Our team of professionals is composed of experienced sound designers, music producers, composers and audio engineers, united by a shared commitment to excellence. Having worked with global icons such as Giorgio Armani and leading international brands, we combine creative vision, technical expertise and state-of-the-art audio equipment to deliver outstanding results. With years of experience across the multimedia industry, we work seamlessly alongside your team to ensure every project meets the highest creative and technical standards.",
+    //it: "Il nostro team è composto da professionisti del settore: sound designer, produttori musicali, compositori e ingegneri del suono esperti, accomunati dalla ricerca dell’eccellenza. Avendo lavorato per brand come Giorgio Armani e altri brand internazionali, uniamo visione creativa, competenza tecnica e attrezzature audio all’avanguardia per ottenere risultati straordinari. Grazie ad anni di esperienza nel settore multimediale, collaboriamo in perfetta sintonia con il tuo team per garantire che ogni progetto rispetti i più elevati standard creativi e tecnici.",
   },
   aboutP1: {
     en: "Every great brand is instantly recognizable through its visual identity. From its logo and website to advertising campaigns and digital content, every visual element is carefully designed to communicate a clear and memorable message.",
