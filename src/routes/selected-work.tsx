@@ -378,8 +378,9 @@ function SelectedWork() {
     const [stageWidth, setStageWidth] = useState(1440);
     const [isPlaying, setIsPlaying] = useState(false);
     const [isMuted, setIsMuted] = useState(true);
-    const [volume, setVolume] = useState(65);
+    const [volume, setVolume] = useState(75);
     const [volumeOpen, setVolumeOpen] = useState(false);
+    const [controlsVisible, setControlsVisible] = useState(false);
     const [playerReady, setPlayerReady] = useState(false);
     const [errorIds, setErrorIds] = useState<Set<number>>(() => new Set());
     const [currentTime, setCurrentTime] = useState(0);
@@ -387,11 +388,11 @@ function SelectedWork() {
     const [previousBackground, setPreviousBackground] = useState<string | null>(null);
 
     const stageRef = useRef<HTMLDivElement>(null);
-    // Mobile swipe: memorize the initial touch and suppress accidental taps after a swipe.
-    const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
-    const lastSwipeAtRef = useRef(0);
     const volumeControlRef = useRef<HTMLDivElement>(null);
     const volumeCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const controlsHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const controlsHoveredRef = useRef(false);
+    const controlsFocusedRef = useRef(false);
     const playersRef = useRef<Map<number, YouTubePlayer>>(new Map());
     const positionRef = useRef(position);
     const activeIndexRef = useRef(0);
@@ -410,6 +411,68 @@ function SelectedWork() {
         [],
     );
 
+    // Il volume parte dal 75%. Ricordiamo soltanto il mute esplicito
+    // impostato dall'utente, anche quando torna su Selected Work.
+    useEffect(() => {
+        let userMuted = false;
+        try {
+            userMuted = window.localStorage.getItem("sancin:selected-work:muted") === "1";
+        } catch { /* localStorage may be unavailable */ }
+        mutedRef.current = userMuted;
+        setIsMuted(userMuted);
+    }, []);
+
+    // Alcuni browser permettono di attivare l'audio solo dopo un gesto
+    // dell'utente: riproviamo nell'interazione, senza sovrascrivere il mute.
+    useEffect(() => {
+        if (isMuted) return;
+        const tryEnableSound = () => {
+            const player = getMainPlayer();
+            if (!player) return;
+            try {
+                player.setVolume(volumeRef.current);
+                player.unMute();
+            } catch { /* YouTube player not ready */ }
+        };
+        window.addEventListener("pointerdown", tryEnableSound, { passive: true });
+        window.addEventListener("keydown", tryEnableSound);
+        return () => {
+            window.removeEventListener("pointerdown", tryEnableSound);
+            window.removeEventListener("keydown", tryEnableSound);
+        };
+    }, [isMuted, getMainPlayer]);
+
+    const clearControlsHide = useCallback(() => {
+        if (controlsHideTimerRef.current !== null) {
+            window.clearTimeout(controlsHideTimerRef.current);
+            controlsHideTimerRef.current = null;
+        }
+    }, []);
+
+    const scheduleControlsHide = useCallback(() => {
+        clearControlsHide();
+        if (controlsHoveredRef.current || controlsFocusedRef.current) return;
+        controlsHideTimerRef.current = window.setTimeout(() => {
+            setControlsVisible(false);
+            controlsHideTimerRef.current = null;
+        }, 2000);
+    }, [clearControlsHide]);
+
+    const revealControls = useCallback(() => {
+        setControlsVisible(true);
+        scheduleControlsHide();
+    }, [scheduleControlsHide]);
+
+    // Reset dei controlli quando cambia il video centrale e cleanup.
+    useEffect(() => {
+        controlsHoveredRef.current = false;
+        controlsFocusedRef.current = false;
+        clearControlsHide();
+        setControlsVisible(false);
+    }, [activeIndex, clearControlsHide]);
+
+    useEffect(() => () => clearControlsHide(), [clearControlsHide]);
+
     const goTo = useCallback((index: number) => {
         const length = portfolioVideos.length;
         const currentPosition = positionRef.current;
@@ -425,27 +488,11 @@ function SelectedWork() {
         setPosition(nextPosition);
 
         const nextPlayer = playersRef.current.get(target);
-        let playing = false;
-        let nextTime = 0;
-        let nextDuration = 0;
-
-        // YouTube can expose a player before its internal video state is ready.
-        // Never allow an early swipe to throw from these API getters.
-        if (nextPlayer) {
-            try {
-                playing = nextPlayer.getPlayerState() === 1;
-                nextTime = nextPlayer.getCurrentTime() || 0;
-                nextDuration = nextPlayer.getDuration() || 0;
-                nextPlayer.playVideo();
-            } catch {
-                // The card will become ready through onCardReady.
-            }
-        }
-
         setPlayerReady(Boolean(nextPlayer));
-        setIsPlaying(playing);
-        setCurrentTime(Number.isFinite(nextTime) ? nextTime : 0);
-        setDuration(Number.isFinite(nextDuration) ? nextDuration : 0);
+        setIsPlaying(Boolean(nextPlayer && nextPlayer.getPlayerState() === 1));
+        setCurrentTime(nextPlayer?.getCurrentTime() ?? 0);
+        setDuration(nextPlayer?.getDuration() ?? 0);
+        try { nextPlayer?.playVideo(); } catch { /* player loading */ }
     }, []);
 
     const onCardReady = useCallback((index: number, player: YouTubePlayer) => {
@@ -576,6 +623,10 @@ function SelectedWork() {
         mutedRef.current = next === 0;
         setVolume(next);
         setIsMuted(next === 0);
+        try {
+            if (next === 0) window.localStorage.setItem("sancin:selected-work:muted", "1");
+            else window.localStorage.removeItem("sancin:selected-work:muted");
+        } catch { /* localStorage may be unavailable */ }
         const player = playersRef.current.get(activeIndexRef.current);
         if (player) {
             player.setVolume(next);
@@ -607,6 +658,7 @@ function SelectedWork() {
         @media (prefers-reduced-motion: reduce) {
           .sw-wheel-card { transition: none !important; }
           .sw-live-ambient { display: none !important; }
+          .sw-player-controls { transition-duration: 0ms !important; }
         }
         @keyframes sw-poster-in {
           from { opacity: 0; }
@@ -615,6 +667,15 @@ function SelectedWork() {
         .sw-background-poster { animation: sw-poster-in 180ms ease-out both; }
         .sw-volume-range { accent-color: #171717; }
         .sw-progress-range { accent-color: #ffffff; }
+        @media (hover: none) {
+          .sw-player-controls {
+            opacity: 1 !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+            transform: translateY(0) !important;
+          }
+          .sw-active-card .sw-card-title-overlay { padding-bottom: 70px !important; }
+        }
       `}</style>
 
             {/* Sfondo vivo: una seconda riproduzione del video attivo,
@@ -655,33 +716,26 @@ function SelectedWork() {
                         <div
                             ref={stageRef}
                             tabIndex={0}
-                            onTouchStart={(event) => {
-                                if (window.innerWidth >= 768) return;
-                                const touch = event.touches[0];
-                                if (touch) swipeStartRef.current = { x: touch.clientX, y: touch.clientY };
-                            }}
-                            onTouchEnd={(event) => {
-                                const start = swipeStartRef.current;
-                                swipeStartRef.current = null;
-                                const touch = event.changedTouches[0];
-                                if (!start || !touch || window.innerWidth >= 768) return;
-
-                                const dx = touch.clientX - start.x;
-                                const dy = touch.clientY - start.y;
-                                // Ignore taps and vertical page scrolling.
-                                if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-
-                                lastSwipeAtRef.current = Date.now();
-                                goTo(activeIndexRef.current + (dx < 0 ? 1 : -1));
-                            }}
-                            onTouchCancel={() => { swipeStartRef.current = null; }}
                             aria-label={lang === "it" ? "Carosello dei progetti" : "Project carousel"}
+                            onFocusCapture={() => {
+                                controlsFocusedRef.current = true;
+                                clearControlsHide();
+                                setControlsVisible(true);
+                            }}
+                            onBlurCapture={(event) => {
+                                const next = event.relatedTarget;
+                                if (!next || !event.currentTarget.contains(next as Node)) {
+                                    controlsFocusedRef.current = false;
+                                    scheduleControlsHide();
+                                }
+                            }}
                             onKeyDown={(event) => {
+                                if (event.target !== event.currentTarget) return;
                                 if (event.key === "ArrowLeft") { event.preventDefault(); goTo(activeIndex - 1); }
                                 if (event.key === "ArrowRight") { event.preventDefault(); goTo(activeIndex + 1); }
                             }}
-                            className="relative mx-auto w-full overflow-hidden outline-none [perspective:1600px] focus-visible:ring-2 focus-visible:ring-black/30 md:overflow-visible"
-                            style={{ height: stageHeight, touchAction: "pan-y" }}
+                            className="relative mx-auto w-full outline-none [perspective:1600px] focus-visible:ring-2 focus-visible:ring-black/30"
+                            style={{ height: stageHeight }}
                         >
                             {portfolioVideos.map((video, index) => {
                                 const offset = relativeSlot(index, position, portfolioVideos.length);
@@ -692,9 +746,9 @@ function SelectedWork() {
 
                                 // La ruota usa SEMPRE width/height costanti: da laterale a
                                 // centrale cambiano posizione, scala, rotazione e profondita'.
-                                const scale = active ? 1 : distance === 1 ? (compact ? 0.60 : 0.70) : 0.53;
+                                const scale = active ? 1 : distance === 1 ? (compact ? 0.72 : 0.70) : 0.53;
                                 const x = active ? 0 : direction * stageWidth * (
-                                    distance === 1 ? (compact ? 0.46 : 0.43) : 0.68
+                                    distance === 1 ? (compact ? 0.49 : 0.43) : 0.68
                                 );
                                 const y = active ? 0 : distance === 1 ? 5 : -centerHeight * 0.19;
                                 const rotate = active ? 0 : -direction * (distance === 1 ? 27 : 39);
@@ -703,7 +757,27 @@ function SelectedWork() {
                                 return (
                                     <div
                                         key={video.youtubeId}
-                                        className="sw-wheel-card absolute left-1/2 top-1/2"
+                                        className={`sw-wheel-card absolute left-1/2 top-1/2 ${active ? "sw-active-card" : ""}`}
+                                        onPointerEnter={active ? (event) => {
+                                            if (event.pointerType === "mouse" || event.pointerType === "pen") revealControls();
+                                        } : undefined}
+                                        onPointerMove={active ? (event) => {
+                                            if (event.pointerType === "mouse" || event.pointerType === "pen") revealControls();
+                                        } : undefined}
+                                        onPointerDown={active ? revealControls : undefined}
+                                        onPointerLeave={active ? scheduleControlsHide : undefined}
+                                        onFocusCapture={active ? () => {
+                                            controlsFocusedRef.current = true;
+                                            clearControlsHide();
+                                            setControlsVisible(true);
+                                        } : undefined}
+                                        onBlurCapture={active ? (event) => {
+                                            const next = event.relatedTarget;
+                                            if (!next || !event.currentTarget.contains(next as Node)) {
+                                                controlsFocusedRef.current = false;
+                                                scheduleControlsHide();
+                                            }
+                                        } : undefined}
                                         style={{
                                             width: centerWidth,
                                             height: centerHeight,
@@ -713,7 +787,7 @@ function SelectedWork() {
                                             zIndex: active ? 30 : 20 - distance,
                                             transformStyle: "preserve-3d",
                                             backfaceVisibility: "hidden",
-                                            pointerEvents: visible && !active ? "auto" : "none",
+                                            pointerEvents: visible ? "auto" : "none",
                                             transition: cardTransition,
                                         }}
                                     >
@@ -735,14 +809,136 @@ function SelectedWork() {
                                                 />
                                             )}
 
-                                            {/* Su smartphone il titolo Glass compare solo sul video centrale. */}
-                                            <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/55 via-black/15 to-transparent px-3 pb-3 pt-12 md:px-5 md:pb-5 md:pt-20 ${compact && !active ? "opacity-0" : "opacity-100"} transition-opacity duration-500`} >
+                                            {/* Ogni card ha lo stesso titolo Glass, anche durante il movimento. */}
+                                            <div className={`sw-card-title-overlay pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/55 via-black/15 to-transparent px-3 pt-12 transition-[padding] duration-300 md:px-5 md:pt-20 ${active && controlsVisible ? "pb-[65px] md:pb-[76px]" : "pb-3 md:pb-5"}`}>
                                                 <div className="inline-flex max-w-full rounded-[14px] border border-white/30 bg-white/20 px-3 py-1.5 text-white shadow-lg backdrop-blur-xl backdrop-saturate-150 md:rounded-[17px] md:px-4 md:py-2">
                                                     <span className="truncate text-[11px] font-semibold drop-shadow-sm md:text-base">
                                                         {video.title}
                                                     </span>
                                                 </div>
                                             </div>
+
+                                            {/* Player controls: overlay bottom of the active video. */}
+                                            {active && !errorIds.has(index) && (
+                                                <div
+                                                    className={`sw-player-controls absolute inset-x-3 bottom-3 z-30 mx-auto flex h-[40px] w-[calc(100%-24px)] max-w-[980px] items-center gap-2 rounded-full border border-white/60 bg-white/55 px-2 shadow-[0_12px_38px_rgba(0,0,0,0.18)] backdrop-blur-2xl backdrop-saturate-150 transition-[opacity,transform,visibility] duration-500 ease-out md:inset-x-5 md:bottom-5 md:h-[44px] md:w-[calc(100%-40px)] md:gap-4 md:px-4 ${controlsVisible ? "visible translate-y-0 opacity-100 pointer-events-auto" : "invisible translate-y-2 opacity-0 pointer-events-none"}`}
+                                                    onPointerEnter={() => {
+                                                        controlsHoveredRef.current = true;
+                                                        clearControlsHide();
+                                                    }}
+                                                    onPointerLeave={() => {
+                                                        controlsHoveredRef.current = false;
+                                                        scheduleControlsHide();
+                                                    }}
+                                                    onPointerDown={() => {
+                                                        controlsHoveredRef.current = true;
+                                                        clearControlsHide();
+                                                    }}
+                                                    onPointerUp={() => {
+                                                        controlsHoveredRef.current = true;
+                                                        clearControlsHide();
+                                                    }}
+                                                >
+                                                    <div className="flex shrink-0 items-center gap-0.5 md:gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => goTo(activeIndex - 1)}
+                                                            aria-label={lang === "it" ? "Video precedente" : "Previous video"}
+                                                            className="flex h-7 w-7 items-center justify-center rounded-full text-black transition hover:bg-white/55 active:scale-95 md:h-8 md:w-8"
+                                                        >
+                                                            <ArrowLeft size={17} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={togglePlayback}
+                                                            disabled={!playerReady}
+                                                            aria-label={isPlaying ? (lang === "it" ? "Pausa" : "Pause") : (lang === "it" ? "Riproduci" : "Play")}
+                                                            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/85 text-white transition hover:bg-black active:scale-95 disabled:opacity-40 md:h-8 md:w-8"
+                                                        >
+                                                            {isPlaying ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => goTo(activeIndex + 1)}
+                                                            aria-label={lang === "it" ? "Video successivo" : "Next video"}
+                                                            className="flex h-7 w-7 items-center justify-center rounded-full text-black transition hover:bg-white/55 active:scale-95 md:h-8 md:w-8"
+                                                        >
+                                                            <ArrowRight size={17} />
+                                                        </button>
+                                                    </div>
+
+                                                    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-white/35 bg-black/70 px-2.5 py-1 md:gap-3 md:px-4">
+                                                        <input
+                                                            type="range"
+                                                            min={0}
+                                                            max={Math.max(1, duration)}
+                                                            step={0.1}
+                                                            value={Math.min(currentTime, Math.max(1, duration))}
+                                                            disabled={!playerReady || duration <= 0}
+                                                            onChange={(event) => {
+                                                                const time = Number(event.currentTarget.value);
+                                                                setCurrentTime(time);
+                                                                playersRef.current.get(activeIndex)?.seekTo(time, true);
+                                                            }}
+                                                            aria-label={lang === "it" ? "Avanzamento video" : "Video progress"}
+                                                            className="sw-progress-range h-1 min-w-0 flex-1 cursor-pointer disabled:cursor-default"
+                                                        />
+                                                        <span className="shrink-0 whitespace-nowrap text-[9px] tabular-nums text-white/80 md:text-[10px]">
+                                                            {formatTime(currentTime)} / {formatTime(duration)}
+                                                        </span>
+                                                    </div>
+
+                                                    <div ref={volumeControlRef} className="relative shrink-0">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setVolumeOpen((open) => !open)}
+                                                            aria-label={lang === "it" ? "Regola volume" : "Adjust volume"}
+                                                            aria-expanded={volumeOpen}
+                                                            aria-controls="sw-volume-slider"
+                                                            className="flex h-8 w-8 items-center justify-center rounded-full text-black transition hover:bg-white/55 active:scale-95"
+                                                        >
+                                                            {isMuted || volume === 0 ? <VolumeX size={19} /> : <Volume2 size={19} />}
+                                                        </button>
+
+                                                        <div
+                                                            id="sw-volume-slider"
+                                                            onPointerDown={() => {
+                                                                if (volumeCloseTimerRef.current !== null) {
+                                                                    window.clearTimeout(volumeCloseTimerRef.current);
+                                                                    volumeCloseTimerRef.current = null;
+                                                                }
+                                                            }}
+                                                            onPointerUp={scheduleVolumeClose}
+                                                            onPointerCancel={scheduleVolumeClose}
+                                                            onKeyDown={scheduleVolumeClose}
+                                                            className={`absolute bottom-full right-0 mb-3 flex w-[58px] flex-col items-center gap-2 rounded-2xl border border-white/70 bg-white/85 px-2 py-3 shadow-[0_18px_45px_rgba(0,0,0,0.18)] backdrop-blur-2xl transition-all duration-300 ease-out ${volumeOpen
+                                                                ? "visible translate-y-0 scale-100 opacity-100"
+                                                                : "invisible translate-y-2 scale-95 opacity-0 pointer-events-none"
+                                                                }`}
+                                                        >
+                                                            <Volume2 size={16} className="shrink-0 text-black" aria-hidden="true" />
+                                                            <input
+                                                                type="range"
+                                                                min={0}
+                                                                max={100}
+                                                                step={1}
+                                                                value={isMuted ? 0 : volume}
+                                                                onChange={(event) => {
+                                                                    changeVolume(Number(event.currentTarget.value));
+                                                                    scheduleVolumeClose();
+                                                                }}
+                                                                tabIndex={volumeOpen ? 0 : -1}
+                                                                aria-label={lang === "it" ? "Volume video" : "Video volume"}
+                                                                className="sw-volume-range h-[105px] w-4 cursor-pointer"
+                                                                style={{ writingMode: "vertical-lr", direction: "rtl" }}
+                                                            />
+                                                            <span className="shrink-0 text-center text-[10px] tabular-nums text-black/75">
+                                                                {isMuted ? 0 : volume}%
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            )}
 
                                             {active && errorIds.has(index) && (
                                                 <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/75 p-5 text-center text-white">
@@ -763,14 +959,7 @@ function SelectedWork() {
                                             {!active && visible && (
                                                 <button
                                                     type="button"
-                                                    onClick={(event) => {
-                                                        // Safari can synthesize a click after a finger swipe.
-                                                        if (Date.now() - lastSwipeAtRef.current < 450) {
-                                                            event.preventDefault();
-                                                            return;
-                                                        }
-                                                        goTo(index);
-                                                    }}
+                                                    onClick={() => goTo(index)}
                                                     aria-label={`${lang === "it" ? "Apri" : "Open"} ${video.title}`}
                                                     className="absolute inset-0 z-20 cursor-pointer rounded-[inherit] focus-visible:outline focus-visible:outline-4 focus-visible:outline-white"
                                                 />
@@ -781,107 +970,7 @@ function SelectedWork() {
                             })}
                         </div>
 
-                        {/* Barra dimezzata in altezza: niente titolo, solo controllo e timeline. */}
-                        <div className="relative z-40 mx-auto mt-2 flex h-[40px] w-full max-w-[980px] items-center gap-2 rounded-full border border-white/60 bg-white/35 px-2 shadow-[0_12px_38px_rgba(0,0,0,0.13)] backdrop-blur-2xl backdrop-saturate-150 md:mt-3 md:h-[44px] md:gap-4 md:px-4">
-                            <div className="flex shrink-0 items-center gap-0.5 md:gap-1.5">
-                                <button
-                                    type="button"
-                                    onClick={() => goTo(activeIndex - 1)}
-                                    aria-label={lang === "it" ? "Video precedente" : "Previous video"}
-                                    className="flex h-7 w-7 items-center justify-center rounded-full text-black transition hover:bg-white/55 active:scale-95 md:h-8 md:w-8"
-                                >
-                                    <ArrowLeft size={17} />
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={togglePlayback}
-                                    disabled={!playerReady}
-                                    aria-label={isPlaying ? (lang === "it" ? "Pausa" : "Pause") : (lang === "it" ? "Riproduci" : "Play")}
-                                    className="flex h-7 w-7 items-center justify-center rounded-full bg-black/85 text-white transition hover:bg-black active:scale-95 disabled:opacity-40 md:h-8 md:w-8"
-                                >
-                                    {isPlaying ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => goTo(activeIndex + 1)}
-                                    aria-label={lang === "it" ? "Video successivo" : "Next video"}
-                                    className="flex h-7 w-7 items-center justify-center rounded-full text-black transition hover:bg-white/55 active:scale-95 md:h-8 md:w-8"
-                                >
-                                    <ArrowRight size={17} />
-                                </button>
-                            </div>
 
-                            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-white/35 bg-black/70 px-2.5 py-1 md:gap-3 md:px-4">
-                                <input
-                                    type="range"
-                                    min={0}
-                                    max={Math.max(1, duration)}
-                                    step={0.1}
-                                    value={Math.min(currentTime, Math.max(1, duration))}
-                                    disabled={!playerReady || duration <= 0}
-                                    onChange={(event) => {
-                                        const time = Number(event.currentTarget.value);
-                                        setCurrentTime(time);
-                                        playersRef.current.get(activeIndex)?.seekTo(time, true);
-                                    }}
-                                    aria-label={lang === "it" ? "Avanzamento video" : "Video progress"}
-                                    className="sw-progress-range h-1 min-w-0 flex-1 cursor-pointer disabled:cursor-default"
-                                />
-                                <span className="shrink-0 whitespace-nowrap text-[9px] tabular-nums text-white/80 md:text-[10px]">
-                                    {formatTime(currentTime)} / {formatTime(duration)}
-                                </span>
-                            </div>
-
-                            <div ref={volumeControlRef} className="relative shrink-0">
-                                <button
-                                    type="button"
-                                    onClick={() => setVolumeOpen((open) => !open)}
-                                    aria-label={lang === "it" ? "Regola volume" : "Adjust volume"}
-                                    aria-expanded={volumeOpen}
-                                    aria-controls="sw-volume-slider"
-                                    className="flex h-8 w-8 items-center justify-center rounded-full text-black transition hover:bg-white/55 active:scale-95"
-                                >
-                                    {isMuted || volume === 0 ? <VolumeX size={19} /> : <Volume2 size={19} />}
-                                </button>
-
-                                <div
-                                    id="sw-volume-slider"
-                                    onPointerDown={() => {
-                                        if (volumeCloseTimerRef.current !== null) {
-                                            window.clearTimeout(volumeCloseTimerRef.current);
-                                            volumeCloseTimerRef.current = null;
-                                        }
-                                    }}
-                                    onPointerUp={scheduleVolumeClose}
-                                    onPointerCancel={scheduleVolumeClose}
-                                    onKeyDown={scheduleVolumeClose}
-                                    className={`absolute bottom-full right-0 mb-3 flex w-[58px] flex-col items-center gap-2 rounded-2xl border border-white/70 bg-white/85 px-2 py-3 shadow-[0_18px_45px_rgba(0,0,0,0.18)] backdrop-blur-2xl transition-all duration-300 ease-out ${volumeOpen
-                                        ? "visible translate-y-0 scale-100 opacity-100"
-                                        : "invisible translate-y-2 scale-95 opacity-0 pointer-events-none"
-                                        }`}
-                                >
-                                    <Volume2 size={16} className="shrink-0 text-black" aria-hidden="true" />
-                                    <input
-                                        type="range"
-                                        min={0}
-                                        max={100}
-                                        step={1}
-                                        value={isMuted ? 0 : volume}
-                                        onChange={(event) => {
-                                            changeVolume(Number(event.currentTarget.value));
-                                            scheduleVolumeClose();
-                                        }}
-                                        tabIndex={volumeOpen ? 0 : -1}
-                                        aria-label={lang === "it" ? "Volume video" : "Video volume"}
-                                        className="sw-volume-range h-[105px] w-4 cursor-pointer"
-                                        style={{ writingMode: "vertical-lr", direction: "rtl" }}
-                                    />
-                                    <span className="shrink-0 text-center text-[10px] tabular-nums text-black/75">
-                                        {isMuted ? 0 : volume}%
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
                     </section>
                 </main>
                 <SiteFooter />
